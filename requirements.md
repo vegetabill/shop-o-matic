@@ -2,6 +2,10 @@
 
 A shopping list app for households to keep track of items needed to buy.
 
+## New Requirements
+
+This is the original document for references purposes. New changes should use openspec. See README.md for instructions.
+
 ## Tech Stack
 
 The API backend app is powered by Ruby on Rails and a front end of a React Native app.
