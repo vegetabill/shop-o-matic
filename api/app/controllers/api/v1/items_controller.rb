@@ -1,7 +1,7 @@
 module Api
   module V1
     class ItemsController < ApplicationController
-      before_action :set_item, only: [:update, :add_to_list, :purchase, :unpurchase, :mark_unavailable]
+      before_action :set_item, only: [:update, :partial_update, :add_to_list, :purchase, :unpurchase, :mark_unavailable]
 
       # GET /api/v1/households/:household_id/items
       # Params:
@@ -62,6 +62,23 @@ module Api
         render json: { error: e.message, details: e.record.errors.full_messages }, status: :unprocessable_entity
       end
 
+      # PATCH /api/v1/households/:household_id/items/:id
+      # Partial update: only the fields sent change. The `item` key is optional,
+      # and `store_ids` replaces the item's stores only when present ([] clears them).
+      def partial_update
+        @item.updated_by_user = current_user
+
+        ActiveRecord::Base.transaction do
+          @item.update!(params.fetch(:item, {}).permit(*ITEM_ATTRIBUTES))
+          assign_stores(@item, Array(params[:store_ids])) if params.key?(:store_ids)
+        end
+
+        @item.reload
+        render json: item_json(@item, last_purchase_for(@item))
+      rescue ActiveRecord::RecordInvalid => e
+        render json: { error: e.message, details: e.record.errors.full_messages }, status: :unprocessable_entity
+      end
+
       # POST /api/v1/households/:household_id/items/:id/add_to_list
       def add_to_list
         @item.add_to_list!
@@ -94,8 +111,10 @@ module Api
         render json: { error: "Item not found" }, status: :not_found
       end
 
+      ITEM_ATTRIBUTES = %i[name notes category_id on_list priority].freeze
+
       def item_params
-        params.require(:item).permit(:name, :notes, :category_id, :on_list, :priority)
+        params.require(:item).permit(*ITEM_ATTRIBUTES)
       end
 
       def assign_stores(item, store_ids)

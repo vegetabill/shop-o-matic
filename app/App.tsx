@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider } from './src/context/AuthContext';
 import { HouseholdProvider } from './src/context/HouseholdContext';
@@ -19,11 +20,11 @@ export default function App() {
   return (
     <AuthProvider>
       <HouseholdProvider>
-        <View style={styles.root}>
+        <GestureHandlerRootView style={styles.root}>
           <StatusBar style="auto" />
           <AppNavigator />
           <ApiErrorToast ref={toastRef} />
-        </View>
+        </GestureHandlerRootView>
       </HouseholdProvider>
     </AuthProvider>
   );

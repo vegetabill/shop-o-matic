@@ -16,7 +16,10 @@ Rails.application.routes.draw do
         # Categories nested under household
         resources :categories, only: [:index, :create, :update, :destroy]
 
-        # Items nested under household
+        # Items nested under household.
+        # PATCH is a partial update (only the fields sent change) and must be
+        # declared before `resources`, which would otherwise route PATCH to #update.
+        patch "items/:id", to: "items#partial_update", as: nil
         resources :items, only: [:index, :create, :update] do
           member do
             post :add_to_list

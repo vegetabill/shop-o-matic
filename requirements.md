@@ -107,7 +107,11 @@ This describes the item data:
 
 - In shopping mode you pick what store you are shopping at
 - You will see items tagged for the current store, plus items with no store tags
-- For each item you can long press to mark it as not available at the store you are in, which hides it for that trip and leaves it on the list
+- For each item you can swipe right to say it can't be bought here, then pick one of:
+  - Out of stock (this trip): hides the item for the rest of the trip and leaves it on the list with its store tags unchanged
+  - No longer at this store: removes the current store from the item's store tags and hides it for the rest of the trip; the item stays on the list
+- Items with no store tags only offer "Out of stock (this trip)", since there is no store to remove
+- Hiding an item you had checked off unchecks it, so Done Shopping won't take it off the list
 - For each item you can check it off as purchased which will show as crossed out
 - The purchased items will stay as crossed out until you tap Done Shopping, which ends the trip and takes purchased items off the list
 

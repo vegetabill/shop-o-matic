@@ -20,6 +20,15 @@ export async function updateItem(
   return apiClient.put<Item>(`/households/${householdId}/items/${itemId}`, payload);
 }
 
+// Partial update: only the fields in `payload` change (e.g. `{ store_ids: [] }`).
+export async function patchItem(
+  householdId: number,
+  itemId: number,
+  payload: UpdateItemPayload,
+): Promise<Item> {
+  return apiClient.patch<Item>(`/households/${householdId}/items/${itemId}`, payload);
+}
+
 export async function markItemUnavailable(householdId: number, itemId: number): Promise<Item> {
   return apiClient.post<Item>(`/households/${householdId}/items/${itemId}/mark_unavailable`);
 }

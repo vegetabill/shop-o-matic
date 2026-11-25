@@ -43,6 +43,7 @@ interface HouseholdContextValue extends HouseholdState {
   loadItems: () => Promise<void>;
   addItem: (payload: CreateItemPayload) => Promise<Item>;
   updateItem: (itemId: number, payload: UpdateItemPayload) => Promise<Item>;
+  patchItem: (itemId: number, payload: UpdateItemPayload) => Promise<Item>;
   removeItem: (itemId: number) => Promise<void>;
   getActiveTrips: () => Promise<ActiveTrip[]>;
   pauseTrip: (purchasedItemIds: number[], skippedItemIds: number[], storeId?: number, tripId?: number) => Promise<ActiveTrip | null>;
@@ -168,6 +169,16 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     async (itemId: number, payload: UpdateItemPayload): Promise<Item> => {
       if (!householdId) throw new Error('No active household');
       const updated = await itemsApi.updateItem(householdId, itemId, payload);
+      setItems((prev) => prev.map((i) => (i.id === itemId ? updated : i)));
+      return updated;
+    },
+    [householdId],
+  );
+
+  const patchItem = useCallback(
+    async (itemId: number, payload: UpdateItemPayload): Promise<Item> => {
+      if (!householdId) throw new Error('No active household');
+      const updated = await itemsApi.patchItem(householdId, itemId, payload);
       setItems((prev) => prev.map((i) => (i.id === itemId ? updated : i)));
       return updated;
     },
@@ -342,6 +353,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         loadItems,
         addItem,
         updateItem,
+        patchItem,
         removeItem,
         getActiveTrips,
         pauseTrip,

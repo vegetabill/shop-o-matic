@@ -179,6 +179,7 @@ All scoped under `/api/v1/households/:household_id/items`
 | GET | `/items` | List items (supports `?on_list=true`, `?q=search`) |
 | POST | `/items` | Create item and add to list |
 | PUT | `/items/:id` | Update item |
+| PATCH | `/items/:id` | Partial update: only the fields sent change |
 | POST | `/items/:id/add_to_list` | Put item back on list |
 | POST | `/items/:id/purchase` | Mark item as purchased |
 | POST | `/items/:id/unpurchase` | Unmark item as purchased |
@@ -205,6 +206,17 @@ All scoped under `/api/v1/households/:household_id/items`
     "store_ids": [1]
   }
 }
+```
+
+**Partial update (PATCH):**
+
+Only the fields you send change. The `item` key is optional. `store_ids` is top-level and replaces the item's stores only when present; `[]` clears them.
+
+```sh
+# Remove all store tags, leaving everything else unchanged
+curl -X PATCH http://localhost:8080/api/v1/households/1/items/5 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"store_ids": []}'
 ```
 
 **Item response shape:**

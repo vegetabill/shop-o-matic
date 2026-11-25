@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  AlertButton,
   FlatList,
   Platform,
   StyleSheet,
@@ -10,6 +11,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ReanimatedSwipeable, {
+  SwipeableMethods,
+} from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useHousehold } from '../context/HouseholdContext';
 import { ActiveTrip, Item, Store } from '../types';
 
@@ -24,8 +28,56 @@ function timeAgo(isoString: string): string {
   return `${days}d ago`;
 }
 
+interface ShoppingItemRowProps {
+  item: Item;
+  isPurchased: boolean;
+  onToggle: (item: Item) => void;
+  // Called when the row is swiped open; `close` snaps the row back.
+  onSwipeOpen: (item: Item, close: () => void) => void;
+}
+
+function ShoppingItemRow({ item, isPurchased, onToggle, onSwipeOpen }: ShoppingItemRowProps) {
+  const swipeableRef = useRef<SwipeableMethods>(null);
+
+  // Only left actions are rendered, so the row can only be swiped right.
+  return (
+    <ReanimatedSwipeable
+      ref={swipeableRef}
+      friction={2}
+      leftThreshold={80}
+      overshootLeft={false}
+      renderLeftActions={() => (
+        <View style={styles.swipeAction}>
+          <Text style={styles.swipeActionText}>Not here</Text>
+        </View>
+      )}
+      onSwipeableOpen={() => onSwipeOpen(item, () => swipeableRef.current?.close())}
+    >
+      <TouchableOpacity
+        style={[styles.itemRow, isPurchased && styles.itemRowPurchased]}
+        onPress={() => onToggle(item)}
+        activeOpacity={0.7}
+      >
+        <View style={[styles.checkbox, isPurchased && styles.checkboxChecked]}>
+          {isPurchased && <Text style={styles.checkmark}>✓</Text>}
+        </View>
+        <View style={styles.itemContent}>
+          <Text style={[styles.itemName, isPurchased && styles.itemNamePurchased]}>
+            {item.name}
+          </Text>
+          {item.notes ? (
+            <Text style={[styles.itemNotes, isPurchased && styles.itemNotesPurchased]}>
+              {item.notes}
+            </Text>
+          ) : null}
+        </View>
+      </TouchableOpacity>
+    </ReanimatedSwipeable>
+  );
+}
+
 export default function ShoppingScreen({ navigation }: any) {
-  const { items, stores, getActiveTrips, pauseTrip, endShopping } = useHousehold();
+  const { items, stores, getActiveTrips, pauseTrip, endShopping, patchItem } = useHousehold();
 
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [purchasedIds, setPurchasedIds] = useState<Set<number>>(new Set());
@@ -114,20 +166,75 @@ export default function ShoppingScreen({ navigation }: any) {
     });
   }, []);
 
-  const handleLongPress = useCallback((item: Item) => {
-    Alert.alert(
-      'Not Available Here',
-      `Hide "${item.name}" for this shopping session?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Hide',
-          style: 'destructive',
-          onPress: () => setHiddenIds((prev) => new Set([...prev, item.id])),
-        },
-      ],
-    );
+  // Hide an item for the rest of this trip. A hidden item no longer counts as
+  // purchased, so Done Shopping won't take it off the list.
+  const hideForTrip = useCallback((itemId: number) => {
+    setHiddenIds((prev) => new Set(prev).add(itemId));
+    setPurchasedIds((prev) => {
+      if (!prev.has(itemId)) return prev;
+      const next = new Set(prev);
+      next.delete(itemId);
+      return next;
+    });
   }, []);
+
+  // Remove the current store from the item's tags, then hide it for the trip.
+  // Hiding happens only after the save succeeds, and is needed even when the
+  // item ends up untagged (untagged items otherwise show at every store).
+  const removeStoreFromItem = useCallback(
+    async (item: Item, store: Store) => {
+      const remainingStoreIds = item.stores
+        .filter((s) => s.store_id !== store.id)
+        .map((s) => s.store_id);
+      try {
+        await patchItem(item.id, { store_ids: remainingStoreIds });
+        hideForTrip(item.id);
+      } catch (e: any) {
+        Alert.alert('Error', e.message ?? `Couldn't remove ${store.name} from "${item.name}".`);
+      }
+    },
+    [patchItem, hideForTrip],
+  );
+
+  const handleSwipeOpen = useCallback(
+    (item: Item, close: () => void) => {
+      if (!selectedStore) return;
+      const store = selectedStore;
+      const isTagged = item.stores.length > 0;
+
+      const buttons: AlertButton[] = [
+        { text: 'Cancel', style: 'cancel', onPress: close },
+        {
+          text: 'Out of stock (this trip)',
+          onPress: () => {
+            close();
+            hideForTrip(item.id);
+          },
+        },
+      ];
+      // Untagged items have no store to remove.
+      if (isTagged) {
+        buttons.push({
+          text: 'No longer at this store',
+          style: 'destructive',
+          onPress: () => {
+            close();
+            removeStoreFromItem(item, store);
+          },
+        });
+      }
+
+      Alert.alert(
+        `"${item.name}" not here?`,
+        isTagged
+          ? `Is it out of stock at ${store.name} today, or does ${store.name} no longer carry it?`
+          : `Hide it for the rest of this trip to ${store.name}?`,
+        buttons,
+        { cancelable: true, onDismiss: close },
+      );
+    },
+    [selectedStore, hideForTrip, removeStoreFromItem],
+  );
 
   const handleDoneShopping = useCallback(async () => {
     setIsDone(true);
@@ -221,32 +328,14 @@ export default function ShoppingScreen({ navigation }: any) {
 
   // ── Shopping list ─────────────────────────────────────────────────────────
 
-  const renderItem = ({ item }: { item: Item }) => {
-    const isPurchased = purchasedIds.has(item.id);
-    return (
-      <TouchableOpacity
-        style={[styles.itemRow, isPurchased && styles.itemRowPurchased]}
-        onPress={() => handleTogglePurchased(item)}
-        onLongPress={() => handleLongPress(item)}
-        delayLongPress={500}
-        activeOpacity={0.7}
-      >
-        <View style={[styles.checkbox, isPurchased && styles.checkboxChecked]}>
-          {isPurchased && <Text style={styles.checkmark}>✓</Text>}
-        </View>
-        <View style={styles.itemContent}>
-          <Text style={[styles.itemName, isPurchased && styles.itemNamePurchased]}>
-            {item.name}
-          </Text>
-          {item.notes ? (
-            <Text style={[styles.itemNotes, isPurchased && styles.itemNotesPurchased]}>
-              {item.notes}
-            </Text>
-          ) : null}
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const renderItem = ({ item }: { item: Item }) => (
+    <ShoppingItemRow
+      item={item}
+      isPurchased={purchasedIds.has(item.id)}
+      onToggle={handleTogglePurchased}
+      onSwipeOpen={handleSwipeOpen}
+    />
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -278,7 +367,7 @@ export default function ShoppingScreen({ navigation }: any) {
       )}
 
       <View style={styles.hintContainer}>
-        <Text style={styles.hintText}>Tap to check off · Long press to hide</Text>
+        <Text style={styles.hintText}>Tap to check off · Swipe right for options</Text>
       </View>
 
       <View style={styles.footer}>
@@ -445,6 +534,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   itemRowPurchased: { backgroundColor: '#F9F9F9' },
+  swipeAction: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    backgroundColor: '#FF9500',
+  },
+  swipeActionText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
   checkbox: {
     width: 26,
     height: 26,
