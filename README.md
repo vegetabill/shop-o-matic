@@ -70,6 +70,20 @@ To run Rails directly instead (for example, to use a debugger), follow [api/READ
 - **Network request failed:** confirm the containers are up (`docker compose ps`) and that the URL is `http://localhost:8080` (no trailing `/api/v1`).
 - **`docker compose up` fails with "SECRET_KEY_BASE is required" (or similar):** the root `.env` is missing that value.
 - **Sign-in works but API calls return 401:** the API's `AUTH0_DOMAIN` / `AUTH0_AUDIENCE` don't match the app's `EXPO_PUBLIC_AUTH0_DOMAIN` / `EXPO_PUBLIC_AUTH0_CLIENT_ID`.
+- **"POST /api/v1/auth/auth0 → no response" on a physical phone:** the bundle has a `localhost` URL baked in. On a device `localhost` is the phone itself. See below.
+
+### Builds and OTA updates for physical devices
+
+EAS builds and updates take `EXPO_PUBLIC_*` values from the EAS environment named by the profile (`eas env:list --environment production`), not from `app/.env.local`. The `production` and `preview` environments both point at `https://shop.29poms.com`.
+
+Always publish OTA updates with the npm scripts, which pass `--environment`:
+
+```sh
+cd app
+npm run update:production   # or update:preview
+```
+
+A bare `eas update` falls back to your local `.env*` files and can ship a `localhost` URL to every installed build.
 
 
 ## Building and Pushing the API Docker Image
