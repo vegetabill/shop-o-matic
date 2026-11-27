@@ -27,6 +27,15 @@ export interface Category {
   created_at: string;
 }
 
+// A word moved after a comma when item names are saved
+// ("Frozen spinach" -> "Spinach, frozen").
+export interface Descriptor {
+  id: number;
+  household_id: number;
+  word: string;
+  created_at: string;
+}
+
 export interface ItemStore {
   store_id: number;
   store_name: string;
@@ -119,6 +128,14 @@ export interface CreateCategoryPayload {
 
 export interface UpdateCategoryPayload {
   name?: string;
+}
+
+export interface CreateDescriptorPayload {
+  word: string;
+}
+
+export interface UpdateDescriptorPayload {
+  word?: string;
 }
 
 export interface ActiveTrip {

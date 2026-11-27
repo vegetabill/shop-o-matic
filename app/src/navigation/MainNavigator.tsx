@@ -7,6 +7,7 @@ import ListScreen from '../screens/ListScreen';
 import ShoppingScreen from '../screens/ShoppingScreen';
 import StoresScreen from '../screens/StoresScreen';
 import CategoriesScreen from '../screens/CategoriesScreen';
+import DescriptorsScreen from '../screens/DescriptorsScreen';
 import HouseholdListScreen from '../screens/HouseholdListScreen';
 
 export type ListStackParamList = {
@@ -19,6 +20,7 @@ export type MainTabParamList = {
   ListStack: undefined;
   Stores: undefined;
   Categories: undefined;
+  Descriptors: undefined;
 };
 
 const ListStack = createNativeStackNavigator<ListStackParamList>();
@@ -95,6 +97,16 @@ export default function MainNavigator() {
           title: 'Categories',
           tabBarIcon: ({ color, size }) => (
             <Text style={{ fontSize: size - 2, color }}>📂</Text>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Descriptors"
+        component={DescriptorsScreen}
+        options={{
+          title: 'Descriptors',
+          tabBarIcon: ({ color, size }) => (
+            <Text style={{ fontSize: size - 2, color }}>🏷️</Text>
           ),
         }}
       />

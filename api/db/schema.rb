@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_16_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -21,6 +21,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_16_000001) do
     t.datetime "updated_at", null: false
     t.index ["household_id", "name"], name: "index_categories_on_household_id_and_name", unique: true
     t.index ["household_id"], name: "index_categories_on_household_id"
+  end
+
+  create_table "descriptors", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "household_id", null: false
+    t.datetime "updated_at", null: false
+    t.string "word", null: false
+    t.index ["household_id", "word"], name: "index_descriptors_on_household_id_and_word", unique: true
+    t.index ["household_id"], name: "index_descriptors_on_household_id"
   end
 
   create_table "household_memberships", force: :cascade do |t|
@@ -57,6 +66,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_16_000001) do
     t.datetime "created_at", null: false
     t.bigint "household_id", null: false
     t.string "name", null: false
+    t.string "name_key", null: false
     t.text "notes"
     t.boolean "on_list", default: false, null: false
     t.string "priority", default: "none", null: false
@@ -64,6 +74,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_16_000001) do
     t.datetime "updated_at", null: false
     t.bigint "updated_by_user_id"
     t.index ["category_id"], name: "index_items_on_category_id"
+    t.index ["household_id", "name_key"], name: "index_items_on_household_id_and_name_key"
     t.index ["household_id", "on_list"], name: "index_items_on_household_id_and_on_list"
     t.index ["household_id"], name: "index_items_on_household_id"
     t.index ["purchased_at"], name: "index_items_on_purchased_at"
@@ -114,6 +125,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_16_000001) do
   end
 
   add_foreign_key "categories", "households"
+  add_foreign_key "descriptors", "households"
   add_foreign_key "household_memberships", "households"
   add_foreign_key "household_memberships", "users"
   add_foreign_key "item_stores", "items"

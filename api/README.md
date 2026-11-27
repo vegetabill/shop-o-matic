@@ -170,6 +170,33 @@ All scoped under `/api/v1/households/:household_id/categories`
 
 ---
 
+### Descriptors
+
+Descriptor words (such as "frozen" or "organic") are moved after a comma when item names are saved, so "Frozen spinach" becomes "Spinach, frozen". Each household starts with a default list and can edit it. Changing the list affects only names saved afterwards; existing items are not renamed.
+
+All scoped under `/api/v1/households/:household_id/descriptors`
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/descriptors` | List descriptors (alphabetical) |
+| POST | `/descriptors` | Create descriptor |
+| PUT | `/descriptors/:id` | Update descriptor |
+| DELETE | `/descriptors/:id` | Delete descriptor |
+
+**Create/update descriptor:**
+```json
+{ "descriptor": { "word": "Roasted" } }
+```
+
+The word is stripped and lowercased (`"roasted"` is returned). It must be a single word (letters, digits, hyphens) and unique within the household; otherwise the response is `422` with `details` such as `["Descriptor already exists"]` or `["Descriptor must be a single word"]`.
+
+**Descriptor response shape:**
+```json
+{ "id": 1, "word": "roasted", "household_id": 1, "created_at": "...", "updated_at": "..." }
+```
+
+---
+
 ### Items
 
 All scoped under `/api/v1/households/:household_id/items`
@@ -177,7 +204,7 @@ All scoped under `/api/v1/households/:household_id/items`
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/items` | List items (supports `?on_list=true`, `?q=search`) |
-| POST | `/items` | Create item and add to list |
+| POST | `/items` | Create item and add to list, or reuse a matching item (see below) |
 | PUT | `/items/:id` | Update item |
 | PATCH | `/items/:id` | Partial update: only the fields sent change |
 | POST | `/items/:id/add_to_list` | Put item back on list |
@@ -197,6 +224,10 @@ All scoped under `/api/v1/households/:household_id/items`
 }
 ```
 
+Item names are matched ignoring case, extra spaces, commas, and word order, so "Frozen spinach", "frozen  SPINACH", and "Spinach, frozen" are the same item. If a matching item already exists in the household, `POST /items` does not create a new one: it puts the existing item back on the list and returns it with **`200`**, leaving its name, notes, category, priority, and stores unchanged (any other fields sent are ignored). A new item returns **`201`**. When several pre-existing items match, the oldest is reused.
+
+New names are saved in canonical form: whitespace collapsed, the first letter capitalized, and any of the household's [descriptors](#descriptors) moved after a comma in lowercase, alphabetically. For example, "organic Frozen spinach" is saved as "Spinach, frozen, organic". Names of items that existed before this rule are not changed.
+
 **Update item:**
 ```json
 {
@@ -206,6 +237,12 @@ All scoped under `/api/v1/households/:household_id/items`
     "store_ids": [1]
   }
 }
+```
+
+Renames (via PUT or PATCH) are canonicalized the same way. Renaming to a name that matches a *different* item returns `422`:
+
+```json
+{ "error": "Validation failed: Name matches existing item \"Spinach, frozen\"", "details": ["Name matches existing item \"Spinach, frozen\""] }
 ```
 
 **Partial update (PATCH):**
@@ -239,7 +276,7 @@ curl -X PATCH http://localhost:8080/api/v1/households/1/items/5 \
 
 **Item filters:**
 - `GET /items?on_list=true` — only items currently on the list
-- `GET /items?q=milk` — search by name (case-insensitive, for autocomplete)
+- `GET /items?q=milk` — search by name for autocomplete. Every word of the query must appear in the name, in any order, ignoring case and extra spaces; partial words match (`?q=froz spin` finds "Spinach, frozen").
 
 ---
 

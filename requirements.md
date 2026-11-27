@@ -71,6 +71,7 @@ Currently, only `add` is supported so you'll have to clear the list periodically
 ## Predefined Data
 - Each new household should start with a single store called "Grocery Store"
 - Each new household should also start with a set of typical grocery store categories, e.g. "Snacks", "Frozen", "Dairy Case", etc.
+- Each new household should also start with a set of descriptor words, e.g. "frozen", "canned", "organic", "diced", etc. (see Item Names below)
 
 ## Admin Portal
 
@@ -83,11 +84,22 @@ Currently, only `add` is supported so you'll have to clear the list periodically
 
 - Normally when visiting the list you start in household mode
 - An autocomplete add item field will search items you have added in the past to autofill the name and other info like Category
+  - Search matches every word you type, in any order, ignoring case and extra spaces, and partial words count: "froz spin" finds "Spinach, frozen"
+- Adding an item whose name matches an existing item never creates a duplicate; the existing item goes back on the list with its category, notes, priority, and stores unchanged (see Item Names below)
 - In household mode you can add items to the list
 - For each item you can tag them with the store(s) that carry the item or (if not it will be unknown)
 - Items are grouped by Category, and within each Category sorted by priority: Need Now, then no priority, then On Sale
 - Priority is shown as a colored bar on the item row, and On Sale items use a de-emphasized font
 - Store tags are not shown on the list; they are visible when editing an item
+
+### Item Names
+
+- Two names are the same item if they have the same words, ignoring case, extra spaces, commas, and word order: "Frozen spinach", "frozen  SPINACH", and "Spinach, frozen" are one item
+- New and renamed items are saved in a canonical form: the main words first (first letter capitalized), then a comma and any descriptor words in lowercase, alphabetically. "organic Frozen spinach" is saved as "Spinach, frozen, organic"
+- If a name is all descriptors or has none, it keeps its word order: "frozen" is saved as "Frozen", "peanut butter" as "Peanut butter"
+- Renaming an item to another item's name is not allowed
+- Each household has its own descriptor list, managed on the Descriptors tab like categories. Descriptors are single words, stored in lowercase
+- Changing the descriptor list affects only names saved afterwards. Items that existed before this rule keep their names, and existing duplicates are not merged
 
 ### List Item
 

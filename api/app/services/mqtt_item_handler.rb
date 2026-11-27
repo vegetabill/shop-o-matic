@@ -8,12 +8,7 @@ class MqttItemHandler
 
     household = Household.find_by!(share_token: data[:household_id])
 
-    item = household.items.find_by('LOWER(name) = LOWER(?)', item_name)
-    if item
-      item.add_to_list!
-    else
-      household.items.create!(name: item_name, on_list: true)
-    end
+    Item.add_by_name!(household, item_name)
 
     Rails.logger.info "[MQTT] Added '#{item_name}' to list for household #{household.id}"
   rescue JSON::ParserError => e

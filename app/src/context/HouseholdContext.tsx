@@ -14,6 +14,7 @@ import {
   Item,
   Store,
   Category,
+  Descriptor,
   ActiveTrip,
   CreateItemPayload,
   UpdateItemPayload,
@@ -21,11 +22,14 @@ import {
   UpdateStorePayload,
   CreateCategoryPayload,
   UpdateCategoryPayload,
+  CreateDescriptorPayload,
+  UpdateDescriptorPayload,
 } from '../types';
 import * as householdsApi from '../api/households';
 import * as itemsApi from '../api/items';
 import * as storesApi from '../api/stores';
 import * as categoriesApi from '../api/categories';
+import * as descriptorsApi from '../api/descriptors';
 import { useAuth } from './AuthContext';
 
 interface HouseholdContextValue extends HouseholdState {
@@ -65,6 +69,14 @@ interface HouseholdContextValue extends HouseholdState {
   addCategory: (payload: CreateCategoryPayload) => Promise<Category>;
   updateCategory: (categoryId: number, payload: UpdateCategoryPayload) => Promise<Category>;
   removeCategory: (categoryId: number) => Promise<void>;
+
+  // descriptors
+  descriptors: Descriptor[];
+  isLoadingDescriptors: boolean;
+  loadDescriptors: () => Promise<void>;
+  addDescriptor: (payload: CreateDescriptorPayload) => Promise<Descriptor>;
+  updateDescriptor: (descriptorId: number, payload: UpdateDescriptorPayload) => Promise<Descriptor>;
+  removeDescriptor: (descriptorId: number) => Promise<void>;
 }
 
 const initialHouseholdState: HouseholdState = {
@@ -106,6 +118,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [isLoadingStores, setIsLoadingStores] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  const [descriptors, setDescriptors] = useState<Descriptor[]>([]);
+  const [isLoadingDescriptors, setIsLoadingDescriptors] = useState(false);
 
   const householdId = state.activeHousehold?.id;
 
@@ -158,8 +172,14 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback(
     async (payload: CreateItemPayload): Promise<Item> => {
       if (!householdId) throw new Error('No active household');
+      // The API may return an existing item whose name matches (200) instead
+      // of a new one (201), so replace it by id rather than always appending.
       const item = await itemsApi.createItem(householdId, payload);
-      setItems((prev) => [...prev, item]);
+      setItems((prev) =>
+        prev.some((i) => i.id === item.id)
+          ? prev.map((i) => (i.id === item.id ? item : i))
+          : [...prev, item],
+      );
       return item;
     },
     [householdId],
@@ -316,16 +336,65 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     [householdId],
   );
 
+  // Descriptors
+  const loadDescriptors = useCallback(async () => {
+    if (!householdId) return;
+    setIsLoadingDescriptors(true);
+    try {
+      const data = await descriptorsApi.fetchDescriptors(householdId);
+      setDescriptors(data);
+    } finally {
+      setIsLoadingDescriptors(false);
+    }
+  }, [householdId]);
+
+  const addDescriptor = useCallback(
+    async (payload: CreateDescriptorPayload): Promise<Descriptor> => {
+      if (!householdId) throw new Error('No active household');
+      const descriptor = await descriptorsApi.createDescriptor(householdId, payload);
+      setDescriptors((prev) =>
+        [...prev, descriptor].sort((a, b) => a.word.localeCompare(b.word)),
+      );
+      return descriptor;
+    },
+    [householdId],
+  );
+
+  const updateDescriptor = useCallback(
+    async (descriptorId: number, payload: UpdateDescriptorPayload): Promise<Descriptor> => {
+      if (!householdId) throw new Error('No active household');
+      const updated = await descriptorsApi.updateDescriptor(householdId, descriptorId, payload);
+      setDescriptors((prev) =>
+        prev
+          .map((d) => (d.id === descriptorId ? updated : d))
+          .sort((a, b) => a.word.localeCompare(b.word)),
+      );
+      return updated;
+    },
+    [householdId],
+  );
+
+  const removeDescriptor = useCallback(
+    async (descriptorId: number) => {
+      if (!householdId) throw new Error('No active household');
+      await descriptorsApi.deleteDescriptor(householdId, descriptorId);
+      setDescriptors((prev) => prev.filter((d) => d.id !== descriptorId));
+    },
+    [householdId],
+  );
+
   // Load data when household changes
   useEffect(() => {
     if (householdId) {
       loadItems();
       loadStores();
       loadCategories();
+      loadDescriptors();
     } else {
       setItems([]);
       setStores([]);
       setCategories([]);
+      setDescriptors([]);
     }
   }, [householdId]);
 
@@ -371,6 +440,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         addCategory,
         updateCategory,
         removeCategory,
+        descriptors,
+        isLoadingDescriptors,
+        loadDescriptors,
+        addDescriptor,
+        updateDescriptor,
+        removeDescriptor,
       }}
     >
       {children}

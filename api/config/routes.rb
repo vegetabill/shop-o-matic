@@ -16,6 +16,9 @@ Rails.application.routes.draw do
         # Categories nested under household
         resources :categories, only: [:index, :create, :update, :destroy]
 
+        # Descriptor words used to canonicalize item names
+        resources :descriptors, only: [:index, :create, :update, :destroy]
+
         # Items nested under household.
         # PATCH is a partial update (only the fields sent change) and must be
         # declared before `resources`, which would otherwise route PATCH to #update.

@@ -3,6 +3,7 @@ class Household < ApplicationRecord
   has_many :users, through: :household_memberships
   has_many :stores, dependent: :destroy
   has_many :categories, dependent: :destroy
+  has_many :descriptors, dependent: :destroy
   has_many :items, dependent: :destroy
   has_many :shopping_trips, dependent: :destroy
 
@@ -14,6 +15,13 @@ class Household < ApplicationRecord
   SHARE_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'.chars.freeze
   SHARE_CODE_LENGTH = 6
 
+  # Words moved after a comma when item names are canonicalized
+  # ("Frozen spinach" -> "Spinach, frozen"). Households can edit their copy.
+  DEFAULT_DESCRIPTORS = %w[
+    canned chopped cooked diced dried fresh frozen grated ground low-fat nonfat
+    organic raw salted shredded sliced smoked sweetened unsalted unsweetened whole
+  ].freeze
+
   def seed_defaults!
     # Create default store
     stores.find_or_create_by!(name: "Grocery Store") do |store|
@@ -23,6 +31,11 @@ class Household < ApplicationRecord
     # Create default categories
     default_category_names.each do |cat_name|
       categories.find_or_create_by!(name: cat_name)
+    end
+
+    # Create default descriptors
+    DEFAULT_DESCRIPTORS.each do |word|
+      descriptors.find_or_create_by!(word: word)
     end
   end
 

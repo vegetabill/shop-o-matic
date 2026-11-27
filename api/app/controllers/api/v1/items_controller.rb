@@ -26,21 +26,26 @@ module Api
       end
 
       # POST /api/v1/households/:household_id/items
+      # If an item with a matching name already exists (ignoring case, spacing,
+      # and word order), it is put back on the list unchanged and returned
+      # with 200. Otherwise a new item is created and returned with 201.
       def create
-        item = current_household.items.build(item_params)
-        item.on_list = true
-        item.added_by_user = current_user
-        item.updated_by_user = current_user
-
+        attrs = item_params
         store_ids = params[:store_ids]
+        item = created = nil
 
         ActiveRecord::Base.transaction do
-          item.save!
-          assign_stores(item, store_ids) if store_ids.present?
+          item, created = Item.add_by_name!(
+            current_household,
+            attrs[:name],
+            create_attrs: attrs.except(:name, :on_list).merge(added_by_user: current_user, updated_by_user: current_user),
+            reuse_attrs: { updated_by_user: current_user }
+          )
+          assign_stores(item, store_ids) if created && store_ids.present?
         end
 
         item.reload
-        render json: item_json(item, last_purchase_for(item)), status: :created
+        render json: item_json(item, last_purchase_for(item)), status: created ? :created : :ok
       rescue ActiveRecord::RecordInvalid => e
         render json: { error: e.message, details: e.record.errors.full_messages }, status: :unprocessable_entity
       end
