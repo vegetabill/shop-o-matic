@@ -109,7 +109,7 @@ export default function ListScreen({ navigation }: any) {
       .map((cat) => ({ title: cat.name, data: [...grouped[cat.id]].sort(byPriority) }));
 
     if (uncategorized.length > 0) {
-      result.push({ title: 'Uncategorized', data: [...uncategorized].sort(byPriority) });
+      result.unshift({ title: 'Uncategorized', data: [...uncategorized].sort(byPriority) });
     }
 
     return result;
