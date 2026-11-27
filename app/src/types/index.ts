@@ -17,6 +17,8 @@ export interface Store {
   household_id: number;
   name: string;
   color: string;
+  // Custom category order for shopping mode; empty means the default order.
+  category_ids: number[];
   created_at: string;
 }
 
@@ -120,6 +122,8 @@ export interface CreateStorePayload {
 export interface UpdateStorePayload {
   name?: string;
   color?: string;
+  // Replaces the store's category order; [] resets it to the default.
+  category_ids?: number[];
 }
 
 export interface CreateCategoryPayload {

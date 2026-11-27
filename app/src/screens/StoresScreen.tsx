@@ -6,7 +6,7 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  ScrollView,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -14,23 +14,64 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import {
+  NestedReorderableList,
+  ReorderableListReorderEvent,
+  ScrollViewContainer,
+  reorderItems,
+  useReorderableDrag,
+} from 'react-native-reorderable-list';
 import { useHousehold } from '../context/HouseholdContext';
-import { Store } from '../types';
+import { Category, Store } from '../types';
 import ColorPicker from '../components/ColorPicker';
+import { orderCategories } from '../utils/categorySections';
 
 interface StoreModalState {
   visible: boolean;
   store: Store | null;
   name: string;
   color: string;
+  // Working category order shown in the sheet (edit mode only).
+  categoryOrder: Category[];
+  // The user moved a category or reset; only then is the order sent on save,
+  // so saving a default-order store doesn't freeze today's default.
+  orderChanged: boolean;
+  // The last order action was "Reset to default"; save sends [].
+  orderReset: boolean;
   isSubmitting: boolean;
   error: string | null;
 }
 
 const DEFAULT_COLOR = '#007AFF';
 
+// One draggable row in the Category Order list. Drag from the handle, or
+// long-press anywhere on the row.
+function CategoryOrderRow({ category, isLast }: { category: Category; isLast: boolean }) {
+  const drag = useReorderableDrag();
+  return (
+    <Pressable
+      style={[styles.orderRow, isLast && styles.orderRowLast]}
+      onLongPress={drag}
+      delayLongPress={200}
+      accessibilityLabel={`${category.name}, drag to reorder`}
+    >
+      <Text style={styles.orderName} numberOfLines={1}>
+        {category.name}
+      </Text>
+      <Pressable
+        style={styles.dragHandle}
+        onPressIn={drag}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      >
+        <Text style={styles.dragHandleText}>≡</Text>
+      </Pressable>
+    </Pressable>
+  );
+}
+
 export default function StoresScreen() {
-  const { stores, isLoadingStores, loadStores, addStore, updateStore, removeStore } =
+  const { stores, categories, isLoadingStores, loadStores, addStore, updateStore, removeStore } =
     useHousehold();
 
   const [modal, setModal] = useState<StoreModalState>({
@@ -38,6 +79,9 @@ export default function StoresScreen() {
     store: null,
     name: '',
     color: DEFAULT_COLOR,
+    categoryOrder: [],
+    orderChanged: false,
+    orderReset: false,
     isSubmitting: false,
     error: null,
   });
@@ -48,6 +92,9 @@ export default function StoresScreen() {
       store: null,
       name: '',
       color: DEFAULT_COLOR,
+      categoryOrder: [],
+      orderChanged: false,
+      orderReset: false,
       isSubmitting: false,
       error: null,
     });
@@ -59,10 +106,32 @@ export default function StoresScreen() {
       store,
       name: store.name,
       color: store.color,
+      categoryOrder: orderCategories(categories, store.category_ids),
+      orderChanged: false,
+      orderReset: false,
       isSubmitting: false,
       error: null,
     });
+  }, [categories]);
+
+  const handleReorder = useCallback(({ from, to }: ReorderableListReorderEvent) => {
+    if (from === to) return;
+    setModal((prev) => ({
+      ...prev,
+      categoryOrder: reorderItems(prev.categoryOrder, from, to),
+      orderChanged: true,
+      orderReset: false,
+    }));
   }, []);
+
+  const resetCategoryOrder = useCallback(() => {
+    setModal((prev) => ({
+      ...prev,
+      categoryOrder: categories,
+      orderChanged: true,
+      orderReset: true,
+    }));
+  }, [categories]);
 
   const closeModal = useCallback(() => {
     setModal((prev) => ({ ...prev, visible: false }));
@@ -74,7 +143,13 @@ export default function StoresScreen() {
     setModal((prev) => ({ ...prev, isSubmitting: true, error: null }));
     try {
       if (modal.store) {
-        await updateStore(modal.store.id, { name, color: modal.color });
+        await updateStore(modal.store.id, {
+          name,
+          color: modal.color,
+          ...(modal.orderChanged && {
+            category_ids: modal.orderReset ? [] : modal.categoryOrder.map((c) => c.id),
+          }),
+        });
       } else {
         await addStore({ name, color: modal.color });
       }
@@ -163,60 +238,95 @@ export default function StoresScreen() {
         animationType="slide"
         onRequestClose={closeModal}
       >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {modal.store ? 'Edit Store' : 'Add Store'}
-              </Text>
-              <TouchableOpacity onPress={closeModal}>
-                <Text style={styles.modalCancel}>Cancel</Text>
-              </TouchableOpacity>
+        {/* RN Modal renders outside the app's gesture root, so drag gestures
+            inside it need their own. */}
+        <GestureHandlerRootView style={styles.gestureRoot}>
+          <KeyboardAvoidingView
+            style={styles.modalOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View style={styles.modalSheet}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>
+                  {modal.store ? 'Edit Store' : 'Add Store'}
+                </Text>
+                <TouchableOpacity onPress={closeModal}>
+                  <Text style={styles.modalCancel}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+
+              <ScrollViewContainer showsVerticalScrollIndicator={false}>
+                {modal.error ? (
+                  <Text style={styles.errorText}>{modal.error}</Text>
+                ) : null}
+
+                <Text style={styles.fieldLabel}>Store Name</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={modal.name}
+                  onChangeText={(v) => setModal((p) => ({ ...p, name: v }))}
+                  placeholder="e.g. Whole Foods"
+                  placeholderTextColor="#8E8E93"
+                  autoFocus={!modal.store}
+                />
+
+                <Text style={styles.fieldLabel}>Color</Text>
+                <ColorPicker
+                  selectedColor={modal.color}
+                  onColorChange={(color) => setModal((p) => ({ ...p, color }))}
+                />
+
+                {modal.store && modal.categoryOrder.length > 0 ? (
+                  <>
+                    <View style={styles.orderHeaderRow}>
+                      <Text style={[styles.fieldLabel, styles.orderLabel]}>Category Order</Text>
+                      <TouchableOpacity
+                        onPress={resetCategoryOrder}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text style={styles.resetText}>Reset to default</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.orderHint}>
+                      Drag categories into the order you walk this store.
+                    </Text>
+                    <View style={styles.orderList}>
+                      <NestedReorderableList
+                        data={modal.categoryOrder}
+                        keyExtractor={(cat) => String(cat.id)}
+                        onReorder={handleReorder}
+                        scrollEnabled={false}
+                        renderItem={({ item, index }) => (
+                          <CategoryOrderRow
+                            category={item}
+                            isLast={index === modal.categoryOrder.length - 1}
+                          />
+                        )}
+                      />
+                    </View>
+                  </>
+                ) : null}
+
+                <TouchableOpacity
+                  style={[
+                    styles.saveButton,
+                    (!modal.name.trim() || modal.isSubmitting) && styles.disabledButton,
+                  ]}
+                  onPress={handleSave}
+                  disabled={!modal.name.trim() || modal.isSubmitting}
+                >
+                  {modal.isSubmitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.saveButtonText}>
+                      {modal.store ? 'Save Changes' : 'Add Store'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollViewContainer>
             </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {modal.error ? (
-                <Text style={styles.errorText}>{modal.error}</Text>
-              ) : null}
-
-              <Text style={styles.fieldLabel}>Store Name</Text>
-              <TextInput
-                style={styles.textInput}
-                value={modal.name}
-                onChangeText={(v) => setModal((p) => ({ ...p, name: v }))}
-                placeholder="e.g. Whole Foods"
-                placeholderTextColor="#8E8E93"
-                autoFocus={!modal.store}
-              />
-
-              <Text style={styles.fieldLabel}>Color</Text>
-              <ColorPicker
-                selectedColor={modal.color}
-                onColorChange={(color) => setModal((p) => ({ ...p, color }))}
-              />
-
-              <TouchableOpacity
-                style={[
-                  styles.saveButton,
-                  (!modal.name.trim() || modal.isSubmitting) && styles.disabledButton,
-                ]}
-                onPress={handleSave}
-                disabled={!modal.name.trim() || modal.isSubmitting}
-              >
-                {modal.isSubmitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.saveButtonText}>
-                    {modal.store ? 'Save Changes' : 'Add Store'}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
+          </KeyboardAvoidingView>
+        </GestureHandlerRootView>
       </Modal>
     </SafeAreaView>
   );
@@ -342,6 +452,59 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#1C1C1E',
     backgroundColor: '#F9F9F9',
+  },
+  orderHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    marginBottom: 4,
+  },
+  orderLabel: {
+    marginTop: 0,
+    marginBottom: 0,
+  },
+  resetText: {
+    fontSize: 14,
+    color: '#007AFF',
+  },
+  orderHint: {
+    fontSize: 13,
+    color: '#8E8E93',
+    marginBottom: 8,
+  },
+  orderList: {
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  orderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 14,
+    backgroundColor: '#F9F9F9',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  orderRowLast: {
+    borderBottomWidth: 0,
+  },
+  orderName: {
+    flex: 1,
+    fontSize: 16,
+    color: '#1C1C1E',
+  },
+  dragHandle: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  dragHandleText: {
+    fontSize: 22,
+    color: '#8E8E93',
+  },
+  gestureRoot: {
+    flex: 1,
   },
   saveButton: {
     backgroundColor: '#007AFF',

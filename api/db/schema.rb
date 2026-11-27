@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -101,6 +101,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_000002) do
     t.index ["store_id"], name: "index_shopping_trips_on_store_id"
   end
 
+  create_table "store_categories", force: :cascade do |t|
+    t.bigint "category_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "position", null: false
+    t.bigint "store_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category_id"], name: "index_store_categories_on_category_id"
+    t.index ["store_id", "category_id"], name: "index_store_categories_on_store_id_and_category_id", unique: true
+    t.index ["store_id"], name: "index_store_categories_on_store_id"
+  end
+
   create_table "stores", force: :cascade do |t|
     t.string "color", default: "#4CAF50", null: false
     t.datetime "created_at", null: false
@@ -138,5 +149,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_000002) do
   add_foreign_key "shopping_trip_items", "shopping_trips"
   add_foreign_key "shopping_trips", "households"
   add_foreign_key "shopping_trips", "stores", on_delete: :nullify
+  add_foreign_key "store_categories", "categories", on_delete: :cascade
+  add_foreign_key "store_categories", "stores", on_delete: :cascade
   add_foreign_key "stores", "households"
 end

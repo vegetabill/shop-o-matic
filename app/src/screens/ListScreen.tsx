@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useHousehold } from '../context/HouseholdContext';
 import { Item, Category, Store, ItemPriority } from '../types';
 import AutocompleteInput from '../components/AutocompleteInput';
+import { buildCategorySections, CategorySection } from '../utils/categorySections';
 import { HOUSEHOLD_JOIN_BASE_URL } from '../constants/config';
 
 function relativeTime(iso: string): string {
@@ -33,10 +34,7 @@ function relativeTime(iso: string): string {
   return `${Math.floor(days / 30)} months ago`;
 }
 
-interface SectionData {
-  title: string;
-  data: Item[];
-}
+type SectionData = CategorySection;
 
 interface EditModalState {
   visible: boolean;
@@ -87,33 +85,10 @@ export default function ListScreen({ navigation }: any) {
     [items],
   );
 
-  const PRIORITY_ORDER: Record<string, number> = { high: 0, none: 1, low: 2 };
-  const byPriority = (a: Item, b: Item) =>
-    (PRIORITY_ORDER[a.priority] ?? 2) - (PRIORITY_ORDER[b.priority] ?? 2);
-
-  const sections = useMemo<SectionData[]>(() => {
-    const grouped: Record<string, Item[]> = {};
-    const uncategorized: Item[] = [];
-
-    onListItems.forEach((item) => {
-      if (item.category_id) {
-        if (!grouped[item.category_id]) grouped[item.category_id] = [];
-        grouped[item.category_id].push(item);
-      } else {
-        uncategorized.push(item);
-      }
-    });
-
-    const result: SectionData[] = categories
-      .filter((cat) => grouped[cat.id]?.length > 0)
-      .map((cat) => ({ title: cat.name, data: [...grouped[cat.id]].sort(byPriority) }));
-
-    if (uncategorized.length > 0) {
-      result.unshift({ title: 'Uncategorized', data: [...uncategorized].sort(byPriority) });
-    }
-
-    return result;
-  }, [onListItems, categories]);
+  const sections = useMemo<SectionData[]>(
+    () => buildCategorySections(onListItems, categories),
+    [onListItems, categories],
+  );
 
   const openEditModal = useCallback((item: Item) => {
     setEditModal({

@@ -150,6 +150,20 @@ All scoped under `/api/v1/households/:household_id/stores`
 { "store": { "name": "Costco", "color": "#E53935" } }
 ```
 
+**Category order:** each store response includes `category_ids`, the store's custom category order for shopping mode. An empty list means the store uses the household's default order (the order `GET /categories` returns).
+
+To set the order, send a top-level `category_ids` with `PUT /stores/:id`. It replaces the whole order; categories not listed appear after the listed ones in default order.
+
+```json
+{ "store": { "name": "Costco", "color": "#E53935" }, "category_ids": [12, 3, 7] }
+```
+
+- `"category_ids": []` resets the store to the default order.
+- Leaving `category_ids` out keeps the current order.
+- Ids that aren't the household's categories, or repeated ids, return 422 and change nothing.
+- `POST /stores` ignores `category_ids`; new stores use the default order.
+- Deleting a category removes it from every store's order.
+
 ---
 
 ### Categories

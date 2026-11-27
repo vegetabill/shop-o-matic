@@ -5,6 +5,7 @@ import {
   AlertButton,
   FlatList,
   Platform,
+  SectionList,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -16,6 +17,11 @@ import ReanimatedSwipeable, {
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useHousehold } from '../context/HouseholdContext';
 import { ActiveTrip, Item, Store } from '../types';
+import {
+  buildCategorySections,
+  CategorySection,
+  orderCategories,
+} from '../utils/categorySections';
 
 function timeAgo(isoString: string): string {
   const seconds = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
@@ -77,7 +83,8 @@ function ShoppingItemRow({ item, isPurchased, onToggle, onSwipeOpen }: ShoppingI
 }
 
 export default function ShoppingScreen({ navigation }: any) {
-  const { items, stores, getActiveTrips, pauseTrip, endShopping, patchItem } = useHousehold();
+  const { items, stores, categories, getActiveTrips, pauseTrip, endShopping, patchItem } =
+    useHousehold();
 
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [purchasedIds, setPurchasedIds] = useState<Set<number>>(new Set());
@@ -127,6 +134,18 @@ export default function ShoppingScreen({ navigation }: any) {
         (item.stores.length === 0 || item.stores.some((s) => s.store_id === selectedStore.id)),
     );
   }, [items, selectedStore, hiddenIds]);
+
+  // Group by category in the store's order. Read the order from the live
+  // `stores` list, not the `selectedStore` snapshot, so an order saved on the
+  // Stores tab applies without picking the store again.
+  const shoppingSections = useMemo<CategorySection[]>(() => {
+    if (!selectedStore) return [];
+    const liveStore = stores.find((s) => s.id === selectedStore.id) ?? selectedStore;
+    return buildCategorySections(
+      shoppingItems,
+      orderCategories(categories, liveStore.category_ids),
+    );
+  }, [shoppingItems, categories, stores, selectedStore]);
 
   const handleSelectStore = useCallback((store: Store) => {
     setSelectedStore(store);
@@ -328,6 +347,12 @@ export default function ShoppingScreen({ navigation }: any) {
 
   // ── Shopping list ─────────────────────────────────────────────────────────
 
+  const renderSectionHeader = ({ section }: { section: CategorySection }) => (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionHeaderText}>{section.title}</Text>
+    </View>
+  );
+
   const renderItem = ({ item }: { item: Item }) => (
     <ShoppingItemRow
       item={item}
@@ -357,10 +382,12 @@ export default function ShoppingScreen({ navigation }: any) {
           <Text style={styles.emptySubtitle}>No list items are tagged for {selectedStore.name}.</Text>
         </View>
       ) : (
-        <FlatList
-          data={shoppingItems}
+        <SectionList
+          sections={shoppingSections}
           keyExtractor={(item) => String(item.id)}
+          renderSectionHeader={renderSectionHeader}
           renderItem={renderItem}
+          stickySectionHeadersEnabled
           style={styles.list}
           contentContainerStyle={styles.listContent}
         />
@@ -522,6 +549,20 @@ const styles = StyleSheet.create({
 
   // Items list
   list: { flex: 1 },
+  sectionHeader: {
+    backgroundColor: '#F2F2F7',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  sectionHeaderText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#8E8E93',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   listContent: { paddingBottom: 8 },
   itemRow: {
     flexDirection: 'row',

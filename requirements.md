@@ -119,6 +119,13 @@ This describes the item data:
 
 - In shopping mode you pick what store you are shopping at
 - You will see items tagged for the current store, plus items with no store tags
+- Items are grouped by Category, and within each Category sorted by priority like household mode
+- Each store can have its own category order, so the list follows the store's layout (e.g. "Cleaning Supplies" first at Costco, "Produce" first at the grocery store)
+  - Set it from the Stores tab: edit the store and drag categories into order under Category Order, then Save Changes
+  - A store you haven't ordered uses the same category order as household mode; "Reset to default" puts a store back on it
+  - "Uncategorized" is always first
+  - Categories added after a store was ordered appear after its ordered categories
+  - The order is shared with everyone in the household
 - For each item you can swipe right to say it can't be bought here, then pick one of:
   - Out of stock (this trip): hides the item for the rest of the trip and leaves it on the list with its store tags unchanged
   - No longer at this store: removes the current store from the item's store tags and hides it for the rest of the trip; the item stays on the list
