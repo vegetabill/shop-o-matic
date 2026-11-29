@@ -65,7 +65,7 @@ class Item < ApplicationRecord
   private
 
   def canonicalize_name
-    descriptor_words = household ? household.descriptors.pluck(:word) : []
+    descriptor_words = household ? household.descriptor_words : []
     self.name = ItemName.canonicalize(name, descriptor_words)
     self.name_key = ItemName.key(name)
   end

@@ -99,6 +99,7 @@ Currently, only `add` is supported so you'll have to clear the list periodically
 - If a name is all descriptors or has none, it keeps its word order: "frozen" is saved as "Frozen", "peanut butter" as "Peanut butter"
 - Renaming an item to another item's name is not allowed
 - Each household has its own descriptor list, managed on the Descriptors tab like categories. Descriptors are single words, stored in lowercase
+- A household's descriptor list is never left empty: deleting the last descriptor is not allowed, and a household that somehow has none gets the defaults added back automatically. A list with at least one word is left as is
 - Changing the descriptor list affects only names saved afterwards. Items that existed before this rule keep their names, and existing duplicates are not merged
 
 ### List Item

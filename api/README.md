@@ -186,7 +186,7 @@ All scoped under `/api/v1/households/:household_id/categories`
 
 ### Descriptors
 
-Descriptor words (such as "frozen" or "organic") are moved after a comma when item names are saved, so "Frozen spinach" becomes "Spinach, frozen". Each household starts with a default list and can edit it. Changing the list affects only names saved afterwards; existing items are not renamed.
+Descriptor words (such as "frozen" or "organic") are moved after a comma when item names are saved, so "Frozen spinach" becomes "Spinach, frozen". Each household starts with a default list and can edit it. A household's last descriptor can't be deleted. If a household somehow has no descriptors, the defaults are added back the next time the list is fetched or an item name is saved; a list with at least one word is never changed. Changing the list affects only names saved afterwards; existing items are not renamed.
 
 All scoped under `/api/v1/households/:household_id/descriptors`
 
@@ -203,6 +203,8 @@ All scoped under `/api/v1/households/:household_id/descriptors`
 ```
 
 The word is stripped and lowercased (`"roasted"` is returned). It must be a single word (letters, digits, hyphens) and unique within the household; otherwise the response is `422` with `details` such as `["Descriptor already exists"]` or `["Descriptor must be a single word"]`.
+
+Deleting a household's only descriptor returns `422` with `details: ["A household must keep at least one descriptor"]`.
 
 **Descriptor response shape:**
 ```json

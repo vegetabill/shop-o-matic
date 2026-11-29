@@ -4,7 +4,9 @@ module Api
       before_action :set_descriptor, only: [:update, :destroy]
 
       # GET /api/v1/households/:household_id/descriptors
+      # An empty list is refilled with the defaults first.
       def index
+        current_household.ensure_default_descriptors!
         descriptors = current_household.descriptors.order(:word)
         render json: descriptors.map { |d| descriptor_json(d) }
       end
@@ -30,9 +32,21 @@ module Api
       end
 
       # DELETE /api/v1/households/:household_id/descriptors/:id
+      # The last descriptor can't be deleted. Locking the household serializes
+      # deletes, so two members can't each remove one of the last two words.
       def destroy
-        @descriptor.destroy!
-        render json: { message: "Descriptor deleted successfully" }, status: :ok
+        deleted = current_household.with_lock do
+          next false if current_household.descriptors.count <= 1
+
+          @descriptor.destroy!
+          true
+        end
+
+        if deleted
+          render json: { message: "Descriptor deleted successfully" }, status: :ok
+        else
+          render json: { error: "Failed to delete descriptor", details: ["A household must keep at least one descriptor"] }, status: :unprocessable_entity
+        end
       end
 
       private

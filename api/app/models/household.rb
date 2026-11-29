@@ -18,8 +18,7 @@ class Household < ApplicationRecord
   # Words moved after a comma when item names are canonicalized
   # ("Frozen spinach" -> "Spinach, frozen"). Households can edit their copy.
   DEFAULT_DESCRIPTORS = %w[
-    canned chopped cooked diced dried fresh frozen grated ground low-fat nonfat
-    organic raw salted shredded sliced smoked sweetened unsalted unsweetened whole
+    canned dried fresh frozen vegan raw shredded sliced smoked whole
   ].freeze
 
   def seed_defaults!
@@ -37,6 +36,24 @@ class Household < ApplicationRecord
     DEFAULT_DESCRIPTORS.each do |word|
       descriptors.find_or_create_by!(word: word)
     end
+  end
+
+  # Refills an empty descriptor list with the defaults. A household that has
+  # any descriptors is left alone. ON CONFLICT DO NOTHING (insert_all's
+  # default) makes concurrent calls for the same household safe.
+  def ensure_default_descriptors!
+    return if descriptors.exists?
+
+    now = Time.current
+    descriptors.insert_all(
+      DEFAULT_DESCRIPTORS.map { |word| { word: word, created_at: now, updated_at: now } }
+    )
+  end
+
+  # The household's descriptor words, refilling the defaults first if empty.
+  def descriptor_words
+    ensure_default_descriptors!
+    descriptors.pluck(:word)
   end
 
   private
