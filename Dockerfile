@@ -42,6 +42,13 @@ RUN bundle config set --local deployment true && \
 
 USER app
 
+# Commit the image was built from; reported by /health and the landing page.
+# bin/push-api-image passes it. Declared late so changing it doesn't bust the
+# cached layers above.
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$GIT_COMMIT
+ENV GIT_COMMIT=$GIT_COMMIT
+
 ENV RAILS_ENV=production \
     RAILS_LOG_TO_STDOUT=true \
     RAILS_SERVE_STATIC_FILES=true \

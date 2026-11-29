@@ -41,7 +41,10 @@ Rails.application.routes.draw do
   end
 
   # Health check
-  get "/health", to: proc { [200, {}, [{ status: "ok" }.to_json]] }
+  # `version` is the git commit the image was built from (APP_VERSION).
+  get "/health", to: proc {
+    [200, { "content-type" => "application/json" }, [{ status: "ok", version: APP_VERSION }.to_json]]
+  }
 
   # Admin portal
   namespace :admin do

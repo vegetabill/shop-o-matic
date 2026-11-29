@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Compare the version a server reports in /health with the current git commit.
+# Exits 0 when they match, 1 when they don't.
+#
+# Usage: bin/check-api-version [BASE_URL]
+#   BASE_URL  default https://shop.29poms.com
+set -euo pipefail
+
+BASE_URL="${1:-https://shop.29poms.com}"
+BASE_URL="${BASE_URL%/}"
+
+cd "$(git rev-parse --show-toplevel)"
+EXPECTED="$(git rev-parse --short=10 HEAD)"
+
+BODY="$(curl -fsS --max-time 10 "$BASE_URL/health")" || {
+  echo "Could not reach $BASE_URL/health" >&2
+  exit 1
+}
+RUNNING="$(printf '%s' "$BODY" | ruby -rjson -e 'puts JSON.parse(STDIN.read)["version"].to_s')"
+
+echo "Server:  ${RUNNING:-<none reported>}  ($BASE_URL)"
+echo "HEAD:    $EXPECTED"
+
+if [[ "$RUNNING" == "$EXPECTED" ]]; then
+  echo "Up to date."
+else
+  echo "Server is not running HEAD."
+  if [[ -n "$RUNNING" && "$RUNNING" != "unknown" ]] && git cat-file -e "${RUNNING%-dirty}^{commit}" 2>/dev/null; then
+    echo "It is $(git rev-list --count "${RUNNING%-dirty}..HEAD") commit(s) behind HEAD:"
+    git log --oneline "${RUNNING%-dirty}..HEAD" | head -10
+  fi
+  exit 1
+fi

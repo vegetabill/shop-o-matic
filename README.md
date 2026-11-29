@@ -88,48 +88,34 @@ A bare `eas update` falls back to your local `.env*` files and can ship a `local
 
 ## Building and Pushing the API Docker Image
 
-The API has a multi-stage `Dockerfile` in `api/`. The production image runs on port 8080 as a non-root user.
+The production image is built from the root `Dockerfile` (the same one `docker compose` uses). It runs on port 8080 as a non-root user, and the git commit it was built from is baked in as its version.
 
-### Build
+### Build, tag, and push
 
-```sh
-docker build -t shop-o-matic-api:latest ./api
-```
-
-Tag with a version:
+Log in once if needed (`docker login ghcr.io`), commit your changes, then:
 
 ```sh
-docker build -t shop-o-matic-api:1.2.3 ./api
+bin/push-api-image
 ```
 
-### Push to a registry
+This builds for `linux/amd64` and pushes two tags: the short commit (e.g. `ghcr.io/vegetabill/shop-o-matic-api:6232cee615`) and `latest`. Deploy the commit tag to know exactly what's running.
 
-Log in if needed:
+- It refuses to build with uncommitted changes. `ALLOW_DIRTY=1 bin/push-api-image` builds a `<commit>-dirty` tag and leaves `latest` alone.
+- `bin/push-api-image --no-push` builds and loads the image locally instead.
+- Override the defaults with `IMAGE=...` or `PLATFORM=linux/arm64` (comma-separate platforms for a multi-arch image).
+
+### Check what the server is running
+
+`GET /health` reports the version, e.g. `{"status":"ok","version":"6232cee615"}`. To compare it with your current commit:
 
 ```sh
-docker login ghcr.io   # or docker login, etc.
+bin/check-api-version                         # https://shop.29poms.com
+bin/check-api-version http://localhost:8080
 ```
 
-Tag and push:
+It prints both versions, lists the commits the server is missing, and exits non-zero when they differ.
 
-```sh
-IMAGE=ghcr.io/vegetabill/shop-o-matic-api
-
-docker build -t $IMAGE:latest --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) ./api
-docker push $IMAGE:latest
-```
-
-### Multi-platform build (linux/amd64 + linux/arm64)
-
-Use `buildx` if your deployment target differs from your local machine (e.g. building on Apple Silicon for a cloud host):
-
-```sh
-docker buildx build \
-  --platform linux/amd64,linux/arm64 \
-  -t $IMAGE:latest \
-  --push \
-  ./api
-```
+For local `docker compose` builds, export `GIT_COMMIT=$(git rev-parse --short=10 HEAD)` first to stamp the image; otherwise it reports `dev`.
 
 ---
 

@@ -3,11 +3,7 @@ require "rqrcode"
 class HomeController < ActionController::Base
   protect_from_forgery with: :null_session
 
-  VERSION_HASH = begin
-    ENV.fetch("GIT_COMMIT") do
-      `git rev-parse --short HEAD 2>/dev/null`.strip.presence || "unknown"
-    end
-  end.freeze
+  VERSION_HASH = APP_VERSION
 
   def index
     expo_url = ENV.fetch("EXPO_APP_URL") do
